@@ -1,0 +1,15 @@
+# execution-environment/execution-environment.yml
+version: 3
+
+images:
+  base_image:
+    name: ghcr.io/ansible/community-ansible-dev-tools:latest
+
+dependencies:
+  galaxy: collections.yml
+  python: requirements.txt
+  system: bindep.txt
+
+options:
+  package_manager_path: /usr/bin/dnf5
+

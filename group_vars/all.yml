@@ -1,0 +1,53 @@
+# System basics
+system_timezone: "Europe/Berlin"
+system_locale: "en_US.UTF-8"
+x11_keyboard_layout: "de"
+x11_keyboard_model: "pc105"
+
+# Your user
+workstation_user:
+  name: "vvasile"
+  shell: /bin/zsh
+  groups: ["sudo", "docker"]
+  ssh_pubkeys:
+    - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC0UTNUIhSvevxvKZfVJBRPF5VoPo7M24F8CFEOkkUpyazrIAsKlZb1AC+BMG3hmLWAILijO8dwwgtRXio/DMQnCNXM2b0kKn2OOtOLnvK5jaCWmRIRpt+oCfSdqrlCjUmBxPiaZWFgxa1qam5a3JGu21l9Vn6i7WSIc+7n7LmRYKP+PmGd7qDTpZyJumM3vq0CQNCY8ooFt+7AyKo86KJP0xIUpDgZeODHwCQ0NH8GfTcA3c3pe1hMxMJx0TmjnQAbbRLIeHTx5oDDHnoteSdv4Fe+RNYutzccNheAC8Nez9MAQXyFVqVae/HEsp3YC4sQC3rMK9DLDUuxS9ojns8HXqadFspiIlktyEnfkqSE9sYsrrQnfaSSOisc+wpuj0q2GQxehwbsYsT5L3c1OCYUppQN0Wd8olWTbqvDebaTCwOIhrw5PNd0i0r1W6EPac1/5FdKXG0d9qh1npCkhTSjReBBJTSDFH96G+oL5lMKGJiTXQEGo24aTmhRNqoaYGU= vvasile@vDebian"
+
+# APT packages (Debian repos; we’ll add external repos later)
+apt_packages_common:
+  - alacritty
+  - arandr
+  - awesome
+  - code                   # needs VS Code repo (we'll add task)
+  - docker.io
+  - docker-compose-plugin
+  - feh
+  - firefox-esr
+  - flatpak
+  - git
+  - lm-sensors
+  - lxappearance
+  - ncdu
+  - neofetch
+  - pavucontrol
+  - resolvconf
+  - rofi
+  - signal-desktop         # needs Signal repo (we'll add task)
+  - syncthing
+  - wireguard
+  - xscreensaver
+  - zsh
+  - nodejs
+  - npm
+  - nautilus
+  - flameshot
+
+# Services to enable
+services_enable:
+  - docker
+  - ssh   # uncomment if you want SSH server enabled
+
+# Flatpak apps
+flatpak_apps:
+  - com.discordapp.Discord
+  - md.obsidian.Obsidian
+

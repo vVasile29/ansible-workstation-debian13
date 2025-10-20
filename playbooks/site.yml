@@ -1,0 +1,15 @@
+- name: Configure my Debian workstation (localhost)
+  hosts: all
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../group_vars/all.yml
+
+  collections:
+    - community.general
+    - ansible.posix
+
+  roles:
+    - base
+    - { role: dotfiles, tags: ["dotfiles"] }
+

@@ -1,0 +1,6 @@
+.git
+**/__pycache__/
+execution-environment/context/
+ansible-navigator.log
+**/*.json
+

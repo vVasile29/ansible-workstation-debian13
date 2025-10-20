@@ -1,0 +1,9 @@
+- name: restart-sshd
+  ansible.builtin.service:
+    name: ssh
+    state: restarted
+
+- name: locale-gen
+  ansible.builtin.command: locale-gen
+  changed_when: false
+

@@ -1,0 +1,6 @@
+# execution-environment/bindep.txt
+openssh-clients [platform:rpm]
+openssh        [platform:dpkg]
+git
+python3-pip
+

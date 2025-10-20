@@ -1,0 +1,78 @@
+---
+# roles/dotfiles/tasks/main.yml
+
+# 1) Ensure basic XDG dirs exist (user-owned)
+- name: Ensure base XDG dirs exist
+  ansible.builtin.file:
+    path: "/home/{{ workstation_user.name }}/{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: "{{ workstation_user.name }}"
+    group: "{{ workstation_user.name }}"
+  loop:
+    - ".config"
+    - ".local"
+    - ".local/bin"
+    - ".local/share"
+    - ".local/share/themes"
+  become: false
+
+# 2) Clone (or update) dotfiles repo
+- name: Clone dotfiles repo
+  ansible.builtin.git:
+    repo: "{{ dotfiles_repo }}"
+    dest: "{{ dotfiles_dir }}"
+    version: "{{ dotfiles_branch }}"
+    update: true
+  become: false
+
+# 3) Gather current state of all link destinations
+- name: Stat link destinations
+  ansible.builtin.stat:
+    path: "/home/{{ workstation_user.name }}/{{ item.dest }}"
+    follow: false
+  loop: "{{ dotfiles_links }}"
+  register: dotfiles_dest_stats
+  loop_control:
+    label: "{{ item.dest }}"
+  become: false
+
+# 4) Create symlinks when destination is missing or already a symlink
+#    (Skip quietly if destination is an existing directory/file)
+- name: Create symlinks where safe
+  ansible.builtin.file:
+    src:  "{{ dotfiles_dir }}/{{ item.item.src }}"
+    dest: "/home/{{ workstation_user.name }}/{{ item.item.dest }}"
+    state: link
+    force: true
+    owner: "{{ workstation_user.name }}"
+    group: "{{ workstation_user.name }}"
+  loop: "{{ dotfiles_dest_stats.results }}"
+  loop_control:
+    label: "{{ item.item.dest }}"
+  when: >
+    (not item.stat.exists) or
+    (item.stat.islnk | default(false))
+  become: false
+
+# 5) Log skipped items (existing non-empty dirs/files) without failing
+- name: Skip report for existing non-link destinations
+  ansible.builtin.debug:
+    msg: "Skipping '{{ item.item.dest }}' (already exists and is not a symlink)."
+  loop: "{{ dotfiles_dest_stats.results }}"
+  loop_control:
+    label: "{{ item.item.dest }}"
+  when: >
+    item.stat.exists and
+    not (item.stat.islnk | default(false))
+  become: false
+
+# 6) Ensure scripts are executable (if you symlink/lay down a bin dir)
+- name: Ensure scripts are executable (if present)
+  ansible.builtin.file:
+    path: "/home/{{ workstation_user.name }}/.local/bin"
+    recurse: true
+    mode: "u=rx,g=rx,o=rx"
+  when: dotfiles_links | selectattr('dest','equalto','.local/bin') | list | length > 0
+  become: false
+

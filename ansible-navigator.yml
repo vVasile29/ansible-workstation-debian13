@@ -1,0 +1,24 @@
+ansible-navigator:
+  mode: stdout
+  execution-environment:
+    enabled: true
+    container-engine: docker
+    image: workstation-ee:latest
+    pull:
+      policy: never
+    container-options:
+      - "--add-host=host.docker.internal:host-gateway"
+    # Mount the project root explicitly so relative playbook paths resolve
+    volume-mounts:
+      - src: "."
+        dest: "/project"
+        options: "rw"
+      - src: "${SSH_AUTH_SOCK}"
+        dest: "${SSH_AUTH_SOCK}"
+        options: "rw"
+    environment-variables:
+      pass:
+        - SSH_AUTH_SOCK
+  playbook-artifact:
+    enable: false
+

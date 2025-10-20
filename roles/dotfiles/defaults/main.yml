@@ -1,0 +1,17 @@
+dotfiles_repo: "https://github.com/vVasile29/dotfiles.git"
+dotfiles_branch: "main"
+dotfiles_dir: "/home/{{ workstation_user.name }}/.dotfiles"
+
+# Symlink plan — tweak freely
+dotfiles_links:
+  # ~/.config
+  - { src: "alacritty", dest: ".config/alacritty" }
+  - { src: "awesome",   dest: ".config/awesome" }
+
+  # user scripts → ~/.local/bin
+  - { src: "scripts",   dest: ".local/bin" }
+
+  # GTK/other themes (pick where you want them)
+  # common target is ~/.local/share/themes
+  - { src: "themes",    dest: ".local/share/themes" }
+

@@ -1,0 +1,214 @@
+---
+# =========================
+# Base role tasks (Debian)
+# =========================
+
+# --- EARLY BOOTSTRAP: sudo + user (so later tasks don't need a password) ---
+- name: Ensure sudo is installed
+  ansible.builtin.apt:
+    name: sudo
+    state: present
+    update_cache: true
+  tags: [users, sudoers, bootstrap]
+
+- name: Ensure user exists and is in sudo group
+  ansible.builtin.user:
+    name: "{{ workstation_user.name }}"
+    shell: "{{ workstation_user.shell }}"
+    groups: "{{ (workstation_user.groups | default([])) | union(['sudo']) | unique | join(',') }}"
+    append: true
+    state: present
+  tags: [users, bootstrap]
+
+- name: Authorize SSH pubkeys
+  ansible.builtin.authorized_key:
+    user: "{{ workstation_user.name }}"
+    key: "{{ item }}"
+    manage_dir: true
+  loop: "{{ workstation_user.ssh_pubkeys | default([]) }}"
+  tags: [users, ssh, bootstrap]
+
+- name: Allow passwordless sudo for ansible user
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-ansible
+    mode: "0440"
+    validate: "visudo -cf %s"
+    content: |
+      {{ workstation_user.name }} ALL=(ALL) NOPASSWD:ALL
+  tags: [sudoers, bootstrap]
+
+# --- Timezone & locale ---
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ system_timezone }}"
+  tags: [timezone]
+
+- name: Ensure locale is present in /etc/locale.gen
+  ansible.builtin.lineinfile:
+    path: /etc/locale.gen
+    regexp: "^{{ system_locale | regex_escape() }} "
+    line: "{{ system_locale }} UTF-8"
+    state: present
+  notify: locale-gen
+  tags: [locale]
+
+- name: Set default locale
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: "LANG={{ system_locale }}"
+    create: true
+  tags: [locale]
+
+# --- X11 keyboard (optional) ---
+- name: Configure X11 keyboard (if using X)
+  ansible.builtin.copy:
+    dest: /etc/X11/xorg.conf.d/00-keyboard.conf
+    content: |
+      Section "InputClass"
+          Identifier "system-keyboard"
+          MatchIsKeyboard "on"
+          Option "XkbLayout" "{{ x11_keyboard_layout }}"
+          Option "XkbModel" "{{ x11_keyboard_model }}"
+      EndSection
+    mode: "0644"
+  when: x11_keyboard_layout is defined and x11_keyboard_model is defined
+  tags: [desktop, keyboard]
+
+# --- Repo prerequisites (gpg, wget) ---
+- name: Ensure tools for repo key handling are installed
+  ansible.builtin.apt:
+    name:
+      - gpg
+      - wget
+      - ca-certificates
+    state: present
+  tags: [repos]
+
+# --- VS Code repository (modern .sources + keyring) ---
+- name: Download Microsoft GPG key (ASCII)
+  ansible.builtin.get_url:
+    url: https://packages.microsoft.com/keys/microsoft.asc
+    dest: /usr/share/keyrings/microsoft.asc
+    mode: "0644"
+  tags: [repos, vscode]
+
+- name: Create Microsoft keyring (gpg-dearmor)
+  ansible.builtin.command:
+    cmd: >
+      gpg --dearmor -o /usr/share/keyrings/microsoft.gpg /usr/share/keyrings/microsoft.asc
+  args:
+    creates: /usr/share/keyrings/microsoft.gpg
+  tags: [repos, vscode]
+
+- name: Add VS Code apt source (.sources file)
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/vscode.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: https://packages.microsoft.com/repos/code
+      Suites: stable
+      Components: main
+      Architectures: amd64,arm64,armhf
+      Signed-By: /usr/share/keyrings/microsoft.gpg
+  tags: [repos, vscode]
+
+# --- Signal repository (official keyring + .sources) ---
+- name: Download Signal key (ASCII)
+  ansible.builtin.get_url:
+    url: https://updates.signal.org/desktop/apt/keys.asc
+    dest: /usr/share/keyrings/signal-desktop-keyring.asc
+    mode: "0644"
+  tags: [repos, signal]
+
+- name: Create Signal keyring (gpg-dearmor)
+  ansible.builtin.command:
+    cmd: >
+      gpg --dearmor -o /usr/share/keyrings/signal-desktop-keyring.gpg /usr/share/keyrings/signal-desktop-keyring.asc
+  args:
+    creates: /usr/share/keyrings/signal-desktop-keyring.gpg
+  tags: [repos, signal]
+
+- name: Install Signal apt source (.sources file)
+  ansible.builtin.get_url:
+    url: https://updates.signal.org/static/desktop/apt/signal-desktop.sources
+    dest: /etc/apt/sources.list.d/signal-desktop.sources
+    mode: "0644"
+  tags: [repos, signal]
+
+# --- APT base ---
+- name: Update apt cache after repo changes
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [apt, packages]
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ apt_packages_common }}"
+    state: present
+  tags: [apt, packages]
+
+# --- Services (system scope from your list) ---
+- name: Enable/start system services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ services_enable | default([]) }}"
+  tags: [services]
+
+# --- User services (syncthing) ---
+- name: Enable lingering for {{ workstation_user.name }}
+  ansible.builtin.command: "loginctl enable-linger {{ workstation_user.name }}"
+  changed_when: false
+  tags: [services_user]
+
+- name: Enable/start syncthing user service
+  ansible.builtin.systemd:
+    name: syncthing.service
+    scope: user
+    enabled: true
+    state: started
+  become: true
+  become_user: "{{ workstation_user.name }}"
+  tags: [services_user]
+
+# --- SSH hardening (optional; do this late so you don't lock yourself out during bootstrap) ---
+- name: Harden SSH basics
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PasswordAuthentication no
+      PubkeyAuthentication yes
+      PermitRootLogin no
+    mode: "0644"
+  notify: restart-sshd
+  when: true  # set to false or skip with --skip-tags ssh_hardening
+  tags: [ssh_hardening]
+
+# --- Flatpak & apps (optional) ---
+- name: Ensure flathub remote exists (system)
+  community.general.flatpak_remote:
+    name: flathub
+    state: present
+    flatpakrepo_url: https://flathub.org/repo/flathub.flatpakrepo
+    method: system
+  tags: [flatpak]
+
+- name: Install Flatpak apps (system)
+  community.general.flatpak:
+    name: "{{ item }}"
+    state: present
+    method: system
+  loop: "{{ flatpak_apps | default([]) }}"
+  tags: [flatpak]
+
+# --- pnpm via npm (optional) ---
+- name: Install pnpm globally
+  community.general.npm:
+    name: pnpm
+    global: true
+  tags: [devtools]
+
